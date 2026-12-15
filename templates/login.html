@@ -11,7 +11,7 @@
     <nav class="navbar navbar-expand-lg bg-body-tertiary border-bottom">
         <div class="container">
             <!-- Logo -->
-            <a class="navbar-brand fw-bold" href="home.html">Shiftelle</a>
+            <a class="navbar-brand fw-bold" href="{{ url_for('home_template') }}">Shiftelle</a>
             <!-- Mobile navigation button -->
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarContent">
                 <span class="navbar-toggler-icon"></span>
@@ -21,7 +21,7 @@
                 <!-- Navigation links-->
                 <ul class="navbar-nav me-auto mb-2 mb-lg-0">
                     <li class="nav-item">
-                        <a class="nav-link active" href="home.html">Home</a>
+                        <a class="nav-link active" href="{{ url_for('home_template') }}">Home</a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link" href="#">Contact</a>
@@ -29,18 +29,33 @@
                 </ul>
                 <!-- Login and registartion buttons -->
                 <div class="d-flex gap-2">
-                    <a href="login.html" class="btn btn-light">Login</a>
-                    <a href="registration.html" class="btn btn-dark">Registration</a>
+                    <a href="{{ url_for('login_template') }}" class="btn btn-light">Login</a>
+                    <a href="{{ url_for('registration_template') }}" class="btn btn-dark">Registration</a>
                 </div>
             </div>
         </div>
     </nav>
     <main class="container my-5">
+        
+        <div class="mx-auto" style="max-width: 400px;">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        {% set bs_class = 'danger' if category == 'error' else category %}
+                        <div class="alert alert-{{ bs_class }} alert-dismissible fade show" role="alert">
+                            {{ message }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                        </div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+        </div>
+
         <!-- Login form -->
         <div class="card shadow-sm border-0 w-100 mx-auto" style="max-width: 400px;">
             <div class="card-body p-4 p-md-5">
                 <h4 class="card-title text-center fw-bold mb-4">Login</h4>
-                <form action="#" method="POST">
+                <form action="{{ url_for('login_template') }}" method="POST">
                     <!-- E-mail -->
                     <div class="mb-3">
                         <label for="email" class="form-label">E-mail</label>
@@ -62,7 +77,7 @@
                 <hr class="my-4">
                 <p class="text-center text-muted small mb-0">
                     Don't have an account yet? 
-                    <a href="registration.html" class="text-decoration-none fw-semibold">Registration</a>
+                    <a href="{{ url_for('registration_template') }}" class="text-decoration-none fw-semibold">Registration</a>
                 </p>
             </div>
         </div>
