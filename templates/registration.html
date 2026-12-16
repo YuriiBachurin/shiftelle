@@ -11,7 +11,7 @@
        <nav class="navbar navbar-expand-lg bg-body-tertiary border-bottom">
         <div class="container">
             <!-- Logo -->
-            <a class="navbar-brand fw-bold" href="home.html">Shiftelle</a>
+            <a class="navbar-brand fw-bold" href="{{ url_for('home_template') }}">Shiftelle</a>
             <!-- Mobile navigation button -->
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarContent">
                 <span class="navbar-toggler-icon"></span>
@@ -21,7 +21,7 @@
                 <!-- Navigation links-->
                 <ul class="navbar-nav me-auto mb-2 mb-lg-0">
                     <li class="nav-item">
-                        <a class="nav-link active" href="home.html">Home</a>
+                        <a class="nav-link active" href="{{ url_for('home_template') }}">Home</a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link" href="#">Contact</a>
@@ -29,22 +29,35 @@
                 </ul>
                 <!-- Login and registartion buttons -->
                 <div class="d-flex gap-2">
-                    <a href="login.html" class="btn btn-light">Login</a>
-                    <a href="registration.html" class="btn btn-dark">Registration</a>
+                    <a href="{{ url_for('login_template') }}" class="btn btn-light">Login</a>
+                    <a href="{{ url_for('registration_template') }}" class="btn btn-dark">Registration</a>
                 </div>
             </div>
         </div>
     </nav>
     <main class="container my-5">
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        {% set bs_class = 'danger' if category == 'error' else category %}
+                        <div class="alert alert-{{ bs_class }} alert-dismissible fade show" role="alert">
+                            {{ message }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                        </div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
         <!-- Registration form -->
         <div class="card shadow-sm border-0 w-100 mx-auto" style="max-width: 400px;">
             <div class="card-body p-4 p-md-5">
                 <h4 class="card-title text-center fw-bold mb-4">Registration</h4>
-                <form action="#" method="POST">
+                <form action="{{ url_for('registration_template') }}" method="POST">
                     <!-- Name and surname -->
                     <div class="mb-3">
-                        <label for="name" class="form-label">Name and surname</label>
-                        <input type="name" class="form-control" id="name" name="name" placeholder="Name and Surname" required>
+                        <label for="username" class="form-label">Username</label>
+                        <input type="name" class="form-control" id="username" name="username" placeholder="Username" required>
                     </div>
                     <!-- E-mail -->
                     <div class="mb-3">
@@ -65,6 +78,16 @@
                         </div>
                         <input type="password" class="form-control" id="password_confirmation" name="password_confirmation" placeholder="••••••••" required>
                     </div>
+                    <div class="mb-3">
+                        <label for="position" class="form-label">Position</label>
+                        <select class="form-select" id="position" name="position" required>
+                            <option value="" selected disabled>Choose position...</option>
+                            <option value="Barista">Barista</option>
+                            <option value="Cashier">Cashier</option>
+                            <option value="Waiter">Waiter</option>
+                            <option value="Cook">Cook</option>
+                         </select>
+                    </div>
                     <!-- Terms acceptation -->
                     <div class="mb-4 form-check">
                         <input type="checkbox" class="form-check-input" id="terms" name="terms" required>
@@ -81,7 +104,7 @@
                 <hr class="my-4">
                 <p class="text-center text-muted small mb-0">
                     Already have an account? 
-                    <a href="login.html" class="text-decoration-none fw-semibold">Login</a>
+                    <a href="{{ url_for('login_template') }}" class="text-decoration-none fw-semibold">Login</a>
                 </p>
             </div>
         </div>

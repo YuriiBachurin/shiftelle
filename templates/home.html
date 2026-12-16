@@ -11,7 +11,7 @@
     <nav class="navbar navbar-expand-lg bg-body-tertiary border-bottom">
         <div class="container">
             <!-- Logo -->
-            <a class="navbar-brand fw-bold" href="home.html">Shiftelle</a>
+            <a class="navbar-brand fw-bold" href="{{ url_for('home_template') }}">Shiftelle</a>
             <!-- Mobile navigation button -->
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarContent">
                 <span class="navbar-toggler-icon"></span>
@@ -21,21 +21,39 @@
                 <!-- Navigation links-->
                 <ul class="navbar-nav me-auto mb-2 mb-lg-0">
                     <li class="nav-item">
-                        <a class="nav-link active" href="home.html">Home</a>
+                        <a class="nav-link active" href="{{ url_for('home_template') }}">Home</a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link" href="#">Contact</a>
                     </li>
                 </ul>
                 <!-- Login and registartion buttons -->
-                <div class="d-flex gap-2">
-                    <a href="login.html" class="btn btn-light">Login</a>
-                    <a href="registration.html" class="btn btn-dark">Registration</a>
+                <div class="d-flex align-items-center gap-2">
+                    {% if user %}
+                        <span class="navbar-text me-2">Hi, <strong>{{ user.username }}</strong> ({{ user.position }})</span>
+                        <a href="{{ url_for('logout') }}" class="btn btn-outline-dark">Logout</a>
+                    {% else %}
+                        <a href="{{ url_for('login_template') }}" class="btn btn-light">Login</a>
+                        <a href="{{ url_for('registration_template') }}" class="btn btn-dark">Registration</a>
+                    {% endif %}
                 </div>
             </div>
         </div>
     </nav>
     <main class="container my-5">
+        
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    {% set bs_class = 'danger' if category == 'error' else category %}
+                    <div class="alert alert-{{ bs_class }} alert-dismissible fade show" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
         <h1>Welcome in Shiftelle</h1>
         <p class="lead">It is Shiftelle application</p>
     </main>
