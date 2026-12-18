@@ -39,16 +39,6 @@ class Shift(Model):
 def create_tables_and_data():
   db.connect(reuse_if_open=True)
   db.create_tables([User, Shift])
-
-  if User.get_or_none(User.email == "admin@shiftelle.com") is None:
-    User.create(
-        username="admin",
-        email="admin@shiftelle.com",
-        password_hash=generate_password_hash("Admin123!"),
-        position="Manager",
-        role="admin",
-    )
-
   db.close()
 
 @app.before_request
