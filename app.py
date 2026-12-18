@@ -1,3 +1,4 @@
+from datetime import date, datetime, timedelta
 from flask import Flask, flash, redirect, render_template, request, session, url_for
 from peewee import *
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -11,6 +12,8 @@ app.config["SECRET_KEY"] = "dev-secret-shifts-key-2026"
 db = SqliteDatabase("shiftelle.db")
 
 ALLOWED_POSITIONS = ["Barista", "Cashier", "Waiter", "Cook"]
+ALLOWED_ROLES = ["employee", "manager", "admin"]
+MANAGER_ROLES = ["manager", "admin"]
 
 class User(Model):
   username = CharField(unique=True)
@@ -22,9 +25,30 @@ class User(Model):
   class Meta:
     database = db
 
+class Shift(Model):
+  employee = ForeignKeyField(User, backref="shifts", on_delete="CASCADE")
+  shift_date = DateField()
+  start_time = TimeField()
+  end_time = TimeField()
+  position = CharField(default="")
+  note = CharField(default="")
+
+  class Meta:
+    database = db
+
 def create_tables_and_data():
   db.connect(reuse_if_open=True)
-  db.create_tables([User])
+  db.create_tables([User, Shift])
+
+  if User.get_or_none(User.email == "admin@shiftelle.com") is None:
+    User.create(
+        username="admin",
+        email="admin@shiftelle.com",
+        password_hash=generate_password_hash("Admin123!"),
+        position="Manager",
+        role="admin",
+    )
+
   db.close()
 
 @app.before_request
@@ -38,6 +62,27 @@ def after_request(response):
     db.close()
   return response
 
+def get_current_user():
+  if "user_id" in session:
+    return User.get_or_none(User.id == session["user_id"])
+  return None
+
+
+def can_manage_shifts(user):
+  return user is not None and user.role in MANAGER_ROLES
+
+
+def get_week_days(week_param=None):
+  base_date = date.today()
+  if week_param:
+    try:
+      base_date = datetime.strptime(week_param, "%Y-%m-%d").date()
+    except ValueError:
+      base_date = date.today()
+
+  monday = base_date - timedelta(days=base_date.weekday())
+  return [monday + timedelta(days=i) for i in range(7)]
+
 #Redirect to home page template
 @app.route('/')
 def index():
@@ -49,6 +94,131 @@ def home_template():
     if "user_id" in session:
         current_user = User.get_or_none(User.id == session["user_id"])
     return render_template("home.html", user=current_user)
+
+@app.route("/shift")
+def shift_template():
+  current_user = get_current_user()
+  if current_user is None:
+    flash("Log in to view the shift schedule.", "error")
+    return redirect(url_for("login_template"))
+
+  week_param = request.args.get("week")
+  week_days = get_week_days(week_param)
+  week_start = week_days[0]
+  week_end = week_days[-1]
+
+  prev_week = (week_start - timedelta(days=7)).strftime("%Y-%m-%d")
+  next_week = (week_start + timedelta(days=7)).strftime("%Y-%m-%d")
+
+  employees = list(User.select().order_by(User.username.asc()))
+
+  week_shifts = (
+      Shift.select(Shift, User)
+      .join(User)
+      .where((Shift.shift_date >= week_start) & (Shift.shift_date <= week_end))
+      .order_by(Shift.start_time.asc())
+  )
+
+  schedule = {employee.id: {day: [] for day in week_days} for employee in employees}
+  daily_coverage = {day: 0 for day in week_days}
+
+  for s in week_shifts:
+    if s.employee.id in schedule and s.shift_date in schedule[s.employee.id]:
+      schedule[s.employee.id][s.shift_date].append(s)
+      daily_coverage[s.shift_date] += 1
+
+  return render_template(
+      "shift.html",
+      user=current_user,
+      employees=employees,
+      week_days=week_days,
+      week_start=week_start,
+      week_end=week_end,
+      prev_week=prev_week,
+      next_week=next_week,
+      schedule=schedule,
+      daily_coverage=daily_coverage,
+      can_manage=can_manage_shifts(current_user),
+  )
+
+
+@app.route("/add-shift", methods=["GET", "POST"])
+def add_shift_template():
+  current_user = get_current_user()
+  if current_user is None:
+    flash("Log in to proceed with adding changes.", "error")
+    return redirect(url_for("login_template"))
+
+  if not can_manage_shifts(current_user):
+    flash("Only an admin or manager can add shifts.", "error")
+    return redirect(url_for("shift_template"))
+
+  if request.method == "POST":
+    employee_id = request.form.get("employee_id", "")
+    shift_date_str = request.form.get("shift_date", "")
+    start_time_str = request.form.get("start_time", "")
+    end_time_str = request.form.get("end_time", "")
+    selected_position = request.form.get("position", "")
+    note = request.form.get("note", "")
+
+    if (
+        not employee_id
+        or not shift_date_str
+        or not start_time_str
+        or not end_time_str
+    ):
+      flash("Enter the date and shift hours, and select an employee.", "error")
+      return redirect(url_for("add_shift_template"))
+
+    employee = User.get_or_none(User.id == employee_id)
+    if employee is None:
+      flash("The selected employee does not exist.", "error")
+      return redirect(url_for("add_shift_template"))
+
+    try:
+      shift_date = datetime.strptime(shift_date_str, "%Y-%m-%d").date()
+      start_time = datetime.strptime(start_time_str, "%H:%M").time()
+      end_time = datetime.strptime(end_time_str, "%H:%M").time()
+    except ValueError:
+      flash("Incorrect date or time format.", "error")
+      return redirect(url_for("add_shift_template"))
+
+    if end_time <= start_time:
+      flash("The shift end time must be later than the start time.", "error")
+      return redirect(url_for("add_shift_template"))
+
+    if selected_position:
+      if selected_position not in ALLOWED_POSITIONS:
+        flash("Select the correct position.", "error")
+        return redirect(url_for("add_shift_template"))
+      shift_position = selected_position
+    else:
+      shift_position = employee.position
+
+    Shift.create(
+        employee=employee,
+        shift_date=shift_date,
+        start_time=start_time,
+        end_time=end_time,
+        position=shift_position,
+        note=note,
+    )
+
+    flash(
+        f"Added a shift for {employee.username} ({shift_position},"
+        f" {shift_date}).",
+        "success",
+    )
+    return redirect(url_for("shift_template"))
+
+  employees = User.select().order_by(User.username.asc())
+  return render_template(
+      "add-shift.html",
+      user=current_user,
+      employees=employees,
+      positions=ALLOWED_POSITIONS,
+      can_manage=can_manage_shifts(current_user),
+  )
 
 @app.route('/registration.html', methods=["GET", "POST"])
 def registration_template():

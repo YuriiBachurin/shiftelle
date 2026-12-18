@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shifts</title>
+    <!--Adding CSS library: Bootstrap-->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-yEPZ7jP9S0QKiUQ0m3jjsO4ProIW7wvR9gXkI7JOGa2XVsw53Yke2bsdkBbjmmiX" crossorigin="anonymous">
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg bg-body-tertiary border-bottom">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="{{ url_for('home_template') }}">Shiftelle</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarContent">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarContent">
+                <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('home_template') }}">Home</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link active" href="{{ url_for('shift_template') }}">Shifts</a>
+                    </li>
+                    {% if can_manage %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('add_shift_template') }}">Add shift</a>
+                        </li>
+                    {% endif %}
+                    <li class="nav-item">
+                        <a class="nav-link" href="#">Contact</a>
+                    </li>
+                </ul>
+                <div class="d-flex align-items-center gap-2">
+                    {% if user %}
+                        <span class="navbar-text me-2">Hi, <strong>{{ user.username }}</strong> ({{ user.position }})</span>
+                        <a href="{{ url_for('logout') }}" class="btn btn-outline-dark">Logout</a>
+                    {% else %}
+                        <a href="{{ url_for('login_template') }}" class="btn btn-light">Login</a>
+                        <a href="{{ url_for('registration_template') }}" class="btn btn-dark">Registration</a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container-fluid px-4 my-5">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    {% set bs_class = 'danger' if category == 'error' else category %}
+                    <div class="alert alert-{{ bs_class }} alert-dismissible fade show" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+            <div>
+                <h2 class="fw-bold m-0">Weekly Staff Plan</h2>
+                <p class="text-muted small mb-0">
+                    {{ week_start.strftime('%d %b %Y') }} – {{ week_end.strftime('%d %b %Y') }}
+                </p>
+            </div>
+
+            <div class="d-flex align-items-center gap-2">
+                <a href="{{ url_for('shift_template', week=prev_week) }}" class="btn btn-outline-secondary btn-sm">&larr; Previous week</a>
+                <a href="{{ url_for('shift_template') }}" class="btn btn-outline-secondary btn-sm">Current week</a>
+                <a href="{{ url_for('shift_template', week=next_week) }}" class="btn btn-outline-secondary btn-sm">Next week &rarr;</a>
+
+                {% if can_manage %}
+                    <a href="{{ url_for('add_shift_template') }}" class="btn btn-primary btn-sm ms-2">+ Add shift</a>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-bordered align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="min-width: 170px;">Employee</th>
+                                {% for day in week_days %}
+                                    <th class="text-center" style="min-width: 145px;">
+                                        <div>{{ day.strftime('%A') }}</div>
+                                        <small class="text-muted fw-normal">{{ day.strftime('%d.%m') }}</small>
+                                    </th>
+                                {% endfor %}
+                                <th class="text-center" style="min-width: 95px;">Shifts</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            {% for employee in employees %}
+                                {% set ns = namespace(employee_shifts=0) %}
+                                <tr>
+                                    <td class="bg-body-tertiary">
+                                        <div class="fw-semibold">{{ employee.username }}</div>
+                                        <span class="badge text-bg-secondary fw-normal">{{ employee.position }}</span>
+                                    </td>
+
+                                    {% for day in week_days %}
+                                        {% set day_shifts = schedule[employee.id][day] %}
+                                        <td class="text-center p-2">
+                                            {% if day_shifts %}
+                                                {% for s in day_shifts %}
+                                                    {% set ns.employee_shifts = ns.employee_shifts + 1 %}
+                                                    <div class="border rounded bg-primary-subtle text-primary-emphasis p-2 mb-1 small">
+                                                        <div class="fw-bold">
+                                                            {{ s.start_time.strftime('%H:%M') }} - {{ s.end_time.strftime('%H:%M') }}
+                                                        </div>
+                                                        <div>{{ s.position or employee.position }}</div>
+                                                    </div>
+                                                {% endfor %}
+                                            {% else %}
+                                                <span class="text-muted small">—</span>
+                                            {% endif %}
+                                        </td>
+                                    {% endfor %}
+
+                                    <td class="text-center fw-bold">
+                                        {{ ns.employee_shifts }}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+
+                        <tfoot class="table-light">
+                            <tr>
+                                <th class="fw-semibold">Daily coverage</th>
+                                {% for day in week_days %}
+                                    <th class="text-center">
+                                        {% if daily_coverage[day] == 0 %}
+                                            <span class="badge text-bg-warning">0 staff</span>
+                                        {% else %}
+                                            <span class="badge text-bg-dark">{{ daily_coverage[day] }} staff</span>
+                                        {% endif %}
+                                    </th>
+                                {% endfor %}
+                                <th></th>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!--Adding JS to CSS library: Bootstrap-->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/js/bootstrap.bundle.min.js" integrity="sha384-WyOxWvTyr1QaMPfiPJSv76iReVthorl5uWlFtZPyK0IEB0hGzo9y5Bp9mYanr8Bu" crossorigin="anonymous"></script>
+</body>
+</html>
