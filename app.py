@@ -73,17 +73,66 @@ def get_week_days(week_param=None):
   monday = base_date - timedelta(days=base_date.weekday())
   return [monday + timedelta(days=i) for i in range(7)]
 
+#Form validation
+def parse_shift_form(form):
+  employee_id = form.get("employee_id", "")
+  shift_date_str = form.get("shift_date", "")
+  start_time_str = form.get("start_time", "")
+  end_time_str = form.get("end_time", "")
+  selected_position = form.get("position", "")
+  note = form.get("note", "").strip()
+
+  if (
+      not employee_id
+      or not shift_date_str
+      or not start_time_str
+      or not end_time_str
+  ):
+    return None, "Enter the date and shift hours, and select an employee."
+
+  employee = User.get_or_none(User.id == employee_id)
+  if employee is None:
+    return None, "The selected employee does not exist."
+
+  try:
+    shift_date = datetime.strptime(shift_date_str, "%Y-%m-%d").date()
+    start_time = datetime.strptime(start_time_str, "%H:%M").time()
+    end_time = datetime.strptime(end_time_str, "%H:%M").time()
+  except ValueError:
+    return None, "Incorrect date or time format."
+
+  if end_time <= start_time:
+    return None, "The shift end time must be later than the start time."
+
+  if selected_position:
+    if selected_position not in ALLOWED_POSITIONS:
+      return None, "Select the correct position."
+    shift_position = selected_position
+  else:
+    shift_position = employee.position
+
+  return {
+      "employee": employee,
+      "shift_date": shift_date,
+      "start_time": start_time,
+      "end_time": end_time,
+      "position": shift_position,
+      "note": note,
+  }, None
+
 #Redirect to home page template
 @app.route('/')
 def index():
     return redirect(url_for('home_template'))
 
-@app.route('/home.html')
+@app.route("/home.html")
 def home_template():
-    current_user = None
-    if "user_id" in session:
-        current_user = User.get_or_none(User.id == session["user_id"])
-    return render_template("home.html", user=current_user)
+  current_user = get_current_user()
+  return render_template(
+      "home.html",
+      user=current_user,
+      can_manage=can_manage_shifts(current_user),
+  )
 
 @app.route("/shift")
 def shift_template():
@@ -144,62 +193,28 @@ def add_shift_template():
     return redirect(url_for("shift_template"))
 
   if request.method == "POST":
-    employee_id = request.form.get("employee_id", "")
-    shift_date_str = request.form.get("shift_date", "")
-    start_time_str = request.form.get("start_time", "")
-    end_time_str = request.form.get("end_time", "")
-    selected_position = request.form.get("position", "")
-    note = request.form.get("note", "")
-
-    if (
-        not employee_id
-        or not shift_date_str
-        or not start_time_str
-        or not end_time_str
-    ):
-      flash("Enter the date and shift hours, and select an employee.", "error")
+    data, error = parse_shift_form(request.form)
+    if error:
+      flash(error, "error")
       return redirect(url_for("add_shift_template"))
-
-    employee = User.get_or_none(User.id == employee_id)
-    if employee is None:
-      flash("The selected employee does not exist.", "error")
-      return redirect(url_for("add_shift_template"))
-
-    try:
-      shift_date = datetime.strptime(shift_date_str, "%Y-%m-%d").date()
-      start_time = datetime.strptime(start_time_str, "%H:%M").time()
-      end_time = datetime.strptime(end_time_str, "%H:%M").time()
-    except ValueError:
-      flash("Incorrect date or time format.", "error")
-      return redirect(url_for("add_shift_template"))
-
-    if end_time <= start_time:
-      flash("The shift end time must be later than the start time.", "error")
-      return redirect(url_for("add_shift_template"))
-
-    if selected_position:
-      if selected_position not in ALLOWED_POSITIONS:
-        flash("Select the correct position.", "error")
-        return redirect(url_for("add_shift_template"))
-      shift_position = selected_position
-    else:
-      shift_position = employee.position
 
     Shift.create(
-        employee=employee,
-        shift_date=shift_date,
-        start_time=start_time,
-        end_time=end_time,
-        position=shift_position,
-        note=note,
+        employee=data["employee"],
+        shift_date=data["shift_date"],
+        start_time=data["start_time"],
+        end_time=data["end_time"],
+        position=data["position"],
+        note=data["note"],
     )
 
     flash(
-        f"Added a shift for {employee.username} ({shift_position},"
-        f" {shift_date}).",
+        f"Added a shift for {data['employee'].username} ({data['position']},"
+        f" {data['shift_date']}).",
         "success",
     )
-    return redirect(url_for("shift_template"))
+    return redirect(
+        url_for("shift_template", week=data["shift_date"].strftime("%Y-%m-%d"))
+    )
 
   employees = User.select().order_by(User.username.asc())
   return render_template(
@@ -209,6 +224,73 @@ def add_shift_template():
       positions=ALLOWED_POSITIONS,
       can_manage=can_manage_shifts(current_user),
   )
+
+@app.route("/edit-shift/<int:shift_id>", methods=["GET", "POST"])
+def edit_shift_template(shift_id):
+  current_user = get_current_user()
+  if current_user is None:
+    flash("Log in to edit shifts.", "error")
+    return redirect(url_for("login_template"))
+
+  if not can_manage_shifts(current_user):
+    flash("Only an admin or manager can edit shifts.", "error")
+    return redirect(url_for("shift_template"))
+
+  shift = Shift.get_or_none(Shift.id == shift_id)
+  if shift is None:
+    flash("Shift not found.", "error")
+    return redirect(url_for("shift_template"))
+
+  if request.method == "POST":
+    data, error = parse_shift_form(request.form)
+    if error:
+      flash(error, "error")
+      return redirect(url_for("edit_shift_template", shift_id=shift.id))
+
+    shift.employee = data["employee"]
+    shift.shift_date = data["shift_date"]
+    shift.start_time = data["start_time"]
+    shift.end_time = data["end_time"]
+    shift.position = data["position"]
+    shift.note = data["note"]
+    shift.save()
+
+    flash("Shift updated.", "success")
+    return redirect(
+        url_for("shift_template", week=shift.shift_date.strftime("%Y-%m-%d"))
+    )
+
+  employees = User.select().order_by(User.username.asc())
+  return render_template(
+      "edit-shift.html",
+      user=current_user,
+      shift=shift,
+      employees=employees,
+      positions=ALLOWED_POSITIONS,
+      can_manage=can_manage_shifts(current_user),
+  )
+
+
+@app.route("/delete-shift/<int:shift_id>", methods=["POST"])
+def delete_shift(shift_id):
+  current_user = get_current_user()
+  if current_user is None:
+    flash("Log in to delete shifts.", "error")
+    return redirect(url_for("login_template"))
+
+  if not can_manage_shifts(current_user):
+    flash("Only an admin or manager can delete shifts.", "error")
+    return redirect(url_for("shift_template"))
+
+  shift = Shift.get_or_none(Shift.id == shift_id)
+  if shift is None:
+    flash("Shift not found.", "error")
+    return redirect(url_for("shift_template"))
+
+  week_param = shift.shift_date.strftime("%Y-%m-%d")
+  shift.delete_instance()
+  flash("Shift deleted.", "info")
+  return redirect(url_for("shift_template", week=week_param))
 
 @app.route('/registration.html', methods=["GET", "POST"])
 def registration_template():
