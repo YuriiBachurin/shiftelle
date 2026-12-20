@@ -120,6 +120,21 @@ def parse_shift_form(form):
       "note": note,
   }, None
 
+#No overlaping shifts
+def has_overlapping_shift(
+    employee, shift_date, start_time, end_time, exclude_shift_id=None
+):
+  query = Shift.select().where(
+      (Shift.employee == employee)
+      & (Shift.shift_date == shift_date)
+      & (Shift.start_time < end_time)
+      & (Shift.end_time > start_time)
+  )
+  if exclude_shift_id is not None:
+    query = query.where(Shift.id != exclude_shift_id)
+
+  return query.exists()
+
 #Redirect to home page template
 @app.route('/')
 def index():
@@ -198,6 +213,19 @@ def add_shift_template():
       flash(error, "error")
       return redirect(url_for("add_shift_template"))
 
+    if has_overlapping_shift(
+        data["employee"],
+        data["shift_date"],
+        data["start_time"],
+        data["end_time"],
+    ):
+      flash(
+          f"{data['employee'].username} already has an overlapping shift on"
+          f" {data['shift_date']}.",
+          "error",
+      )
+      return redirect(url_for("add_shift_template"))
+
     Shift.create(
         employee=data["employee"],
         shift_date=data["shift_date"],
@@ -245,6 +273,20 @@ def edit_shift_template(shift_id):
     data, error = parse_shift_form(request.form)
     if error:
       flash(error, "error")
+      return redirect(url_for("edit_shift_template", shift_id=shift.id))
+
+    if has_overlapping_shift(
+        data["employee"],
+        data["shift_date"],
+        data["start_time"],
+        data["end_time"],
+        exclude_shift_id=shift.id,
+    ):
+      flash(
+          f"{data['employee'].username} already has an overlapping shift on"
+          f" {data['shift_date']}.",
+          "error",
+      )
       return redirect(url_for("edit_shift_template", shift_id=shift.id))
 
     shift.employee = data["employee"]
