@@ -5,29 +5,64 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Edit Shift</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-yEPZ7jP9S0QKiUQ0m3jjsO4ProIW7wvR9gXkI7JOGa2XVsw53Yke2bsdkBbjmmiX" crossorigin="anonymous">
+    <link rel="stylesheet" href="static/css/style.css">
 </head>
 <body>
-    <nav class="navbar navbar-expand-lg bg-body-tertiary border-bottom">
+    <nav class="navbar navbar-expand-lg">
         <div class="container">
-            <a class="navbar-brand fw-bold" href="{{ url_for('home_template') }}">Shiftelle</a>
+
+            <a class="navbar-brand fw-bold"
+               href="{{ url_for('home_template') }}">
+                <span class="brand-s">S.</span> Shiftelle
+            </a>
+
+            <button class="navbar-toggler" type="button"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#navbarContent">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+
             <div class="collapse navbar-collapse" id="navbarContent">
+
                 <ul class="navbar-nav me-auto mb-2 mb-lg-0">
-                    <li class="nav-item"><a class="nav-link" href="{{ url_for('home_template') }}">Home</a></li>
-                    <li class="nav-item"><a class="nav-link" href="{{ url_for('shift_template') }}">Shifts</a></li>
+                    <li class="nav-item">
+                        <a class="nav-link active"
+                           href="{{ url_for('home_template') }}">Home</a>
+                    </li>
+
+                    <li class="nav-item">
+                        <a class="nav-link"
+                           href="{{ url_for('shift_template') }}">Shifts</a>
+                    </li>
                     {% if can_manage %}
-                        <li class="nav-item"><a class="nav-link" href="{{ url_for('add_shift_template') }}">Add shift</a></li>
+                    <li class="nav-item">
+                        <a class="nav-link"
+                           href="{{ url_for('add_shift_template') }}">Add shift</a>
+                    </li>
                     {% endif %}
                 </ul>
+
                 <div class="d-flex align-items-center gap-2">
                     {% if user %}
-                        <span class="navbar-text me-2">Hi, <strong>{{ user.username }}</strong> ({{ user.position }})</span>
-                        <a href="{{ url_for('logout') }}" class="btn btn-outline-dark">Logout</a>
+                        <span class="navbar-text me-2">
+                            Hi, <strong>{{ user.username }}</strong>
+                            ({{ user.position }})
+                        </span>
+
+                        <a href="{{ url_for('logout') }}"
+                           class="btn btn-outline-gold">Logout</a>
+                    {% else %}
+                        <a href="{{ url_for('login_template') }}"
+                           class="btn btn-outline-gold">Login</a>
+
+                        <a href="{{ url_for('registration_template') }}"
+                           class="btn btn-outline-gold">Registration</a>
                     {% endif %}
                 </div>
+
             </div>
         </div>
     </nav>
-
     <main class="container my-5">
         <div class="mx-auto" style="max-width: 520px;">
             {% with messages = get_flashed_messages(with_categories=true) %}
