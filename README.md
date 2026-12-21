@@ -11,7 +11,7 @@ Shiftelle is a lightweight shift scheduling prototype: the manager registers emp
 
 ### Live Demo (Render)
 The application is deployed on Render at [https://shiftelle.onrender.com/](https://shiftelle.onrender.com/).  
-> **Note:** If the app has been idle and is spinning up, please wait up to **5 minutes** for the first response.
+> **Note:** If the app has been idle and is spinning up, please wait up to **1 minutes** for the first response.
 
 ### Running Locally (On a Regular Computer)
 If you want to run Shiftelle locally on your own machine for development or testing:
