@@ -19,7 +19,7 @@ If you want to run Shiftelle locally on your own machine for development or test
 1. Clone the repository and open the project folder:
    ```bash
    git clone https://github.com/YuriiBachurin/shiftelle.git
-   cd shiftelle
+   cd shiftelle```
 
 2. Create and activate a virtual environment:
     ```bash
@@ -27,10 +27,10 @@ If you want to run Shiftelle locally on your own machine for development or test
     # Windows (PowerShell)
     .venv\Scripts\Activate.ps1
     # macOS / Linux
-    source .venv/bin/activate
+    source .venv/bin/activate```
 3. Install the dependencies:
      ```bash
-     pip install -r requirements.txt
+     pip install -r requirements.txt```
 4. Start the local server:
     ```bash
-    python app.py
+    python app.py```
