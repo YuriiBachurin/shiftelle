@@ -18,7 +18,7 @@ If you want to run Shiftelle locally on your own machine for development or test
 
 1. Clone the repository and open the project folder:
    ```bash
-   git clone [https://github.com/YuriiBachurin/shiftelle.git](https://github.com/YuriiBachurin/shiftelle.git)
+   git clone https://github.com/YuriiBachurin/shiftelle.git
    cd shiftelle
 
 2. Create and activate a virtual environment:
