@@ -173,13 +173,17 @@ def shift_template():
       .order_by(Shift.start_time.asc())
   )
 
-  schedule = {employee.id: {day: [] for day in week_days} for employee in employees}
-  daily_coverage = {day: 0 for day in week_days}
+  schedule = {
+      employee.id: {day: [] for day in week_days} for employee in employees
+    }
+  daily_employees = {day: set() for day in week_days}
 
   for s in week_shifts:
-    if s.employee.id in schedule and s.shift_date in schedule[s.employee.id]:
-      schedule[s.employee.id][s.shift_date].append(s)
-      daily_coverage[s.shift_date] += 1
+      if s.employee.id in schedule and s.shift_date in schedule[s.employee.id]:
+          schedule[s.employee.id][s.shift_date].append(s)
+          daily_employees[s.shift_date].add(s.employee.id)
+
+  daily_coverage = {day: len(ids) for day, ids in daily_employees.items()}
 
   return render_template(
       "shift.html",
